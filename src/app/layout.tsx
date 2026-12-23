@@ -2,12 +2,22 @@ import type { Metadata } from "next";
 import { QueryProvider } from "@/lib/api/query-provider";
 import { ThemeScript } from "@/components/shell/theme-toggle";
 import "./globals.css";
-import { IBM_Plex_Mono, Fraunces } from "next/font/google";
+import { IBM_Plex_Mono, IBM_Plex_Sans, Fraunces } from "next/font/google";
 import { cn } from "@/lib/utils";
 
 // Self-hosted at build time by next/font — which matters, because the CSP is
 // `font-src 'self'` and a Google Fonts <link> would be blocked SILENTLY,
 // falling back to system sans with no error anywhere.
+//
+// ⚠️ No `weight` on Plex Sans. It is a variable font on Google Fonts, and asking
+// for fixed weights returns `/l/font?kit=…&skey=…` URLs that Turbopack's font
+// loader refuses. evnx-web hit this first; same fix.
+const sans = IBM_Plex_Sans({
+  subsets: ["latin"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
 const mono = IBM_Plex_Mono({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
@@ -22,9 +32,12 @@ const display = Fraunces({
 });
 
 export const metadata: Metadata = {
-  title: "evnx",
+  // ⚠️ A page under `(auth)`, `/vaults/`, … sets its own title in a small
+  // `layout.tsx` beside it: every page here is a client component, and a client
+  // component cannot export metadata.
+  title: { default: "evnx", template: "%s | evnx" },
   description:
-    "Zero-knowledge encrypted sync for .env files. Your secrets are encrypted in this browser — the server only ever holds ciphertext.",
+    "Zero-knowledge encrypted sync for .env files. Your secrets are encrypted in this browser — the server cannot read their values.",
 };
 
 export default function RootLayout({
@@ -39,7 +52,7 @@ export default function RootLayout({
     // it there. The suppression is scoped to this one element.
     <html
       lang="en"
-      className={cn(mono.variable, display.variable)}
+      className={cn(sans.variable, mono.variable, display.variable)}
       suppressHydrationWarning
     >
       <head>

@@ -12,9 +12,10 @@
  * with the same brand square and wordmark. Someone moving between the marketing
  * site and the dashboard should not feel a seam.
  *
- * ─── ⚠️ Navigation below 640px, which did not exist ──────────────────────────
+ * ─── ⚠️ Navigation below 768px, which did not exist ──────────────────────────
  *
- * The only `<nav>` here was `hidden … sm:flex` with **nothing replacing it**, so
+ * The only `<nav>` here was `hidden … sm:flex` (now `md:flex`: at 640–767px the
+ * last link ran under the theme button) with **nothing replacing it**, so
  * on a phone there was no clickable path to any page — including Settings, where
  * two-factor, session revocation, device disavowal and account deletion live.
  *
@@ -114,7 +115,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <OrgSlot />
 
-            <nav className="hidden items-center gap-1 sm:flex">
+            <nav className="hidden items-center gap-0.5 md:flex lg:gap-1">
               {NAV.map(({ href, label }) => {
                 const active = pathname === href || pathname.startsWith(href);
                 return (
@@ -123,7 +124,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     href={href}
                     aria-current={active ? "page" : undefined}
                     className={
-                      "rounded-md px-2.5 py-1.5 text-sm transition-colors " +
+                      "rounded-md px-2 py-1.5 text-sm transition-colors lg:px-2.5 " +
                       (active
                         ? "bg-[var(--bg-overlay)] text-foreground"
                         : "text-muted-foreground hover:text-foreground")
@@ -140,7 +141,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <MobileNav pathname={pathname} />
             {/* Truncates rather than wraps — a long address must not change the
                 header's height and shift every page below it. */}
-            <span className="hidden truncate text-xs text-muted-foreground md:block">
+            <span className="hidden truncate text-xs text-muted-foreground lg:block">
               {user?.email}
             </span>
             <ThemeToggle />
@@ -160,9 +161,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-8">{children}</main>
 
-      <footer className="border-t border-[var(--border-subtle)] px-6 py-6">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span>Encrypted in this browser. The server only ever holds ciphertext.</span>
+      <footer className="border-t border-[var(--border-subtle)] py-6">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-6 text-xs text-muted-foreground">
+          <span>Encrypted in this browser. The server cannot read your values.</span>
           <a
             href={docsUrl(DOCS.cloudArchitecture)}
             className="underline-offset-4 hover:underline"
@@ -181,12 +182,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 /**
  * The phone-width menu.
  *
- * ⚠️ `sm:hidden` so it is the exact complement of the desktop nav's `sm:flex` —
+ * ⚠️ `md:hidden` so it is the exact complement of the desktop nav's `md:flex` —
  * one or the other is always present, which is the property that was missing.
  */
 function MobileNav({ pathname }: { pathname: string }) {
   return (
-    <details className="relative sm:hidden" aria-label="Menu">
+    <details className="relative md:hidden" aria-label="Menu">
       <summary
         className="flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground [&::-webkit-details-marker]:hidden"
         aria-label="Open menu"

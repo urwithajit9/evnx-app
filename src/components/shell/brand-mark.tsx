@@ -10,7 +10,8 @@
  * says that text cannot be read below 48 px and this sits at 28. The word is set
  * beside it in the page's own font instead, as evnx.dev's header does. It is the
  * same file evnx.dev serves (`/brand/evnx-mark-simple.svg`), so someone moving
- * between the sites should not notice a seam.
+ * between the sites should not notice a seam. The word is Plex Mono for the same
+ * reason: that is how evnx.dev sets it.
  *
  * Decorative (`alt=""`): it always sits next to the word "evnx", which is the
  * link's accessible name. A plain `<img>` rather than `next/image` — an SVG needs
@@ -33,7 +34,7 @@ export function BrandMark({ href = "/" }: { href?: string }) {
         height={SIZE}
         className="shrink-0"
       />
-      <span className="font-bold">evnx</span>
+      <span className="font-mono text-base font-bold">evnx</span>
     </Link>
   );
 }

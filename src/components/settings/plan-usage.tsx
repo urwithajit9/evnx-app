@@ -66,7 +66,7 @@ function Row({ label, count }: { label: string; count: UsageCount }) {
           full
             ? "font-mono text-sm font-medium text-destructive"
             : near
-              ? "font-mono text-sm font-medium text-amber-600 dark:text-amber-500"
+              ? "font-mono text-sm font-medium text-[var(--warning)]"
               : "font-mono text-sm text-muted-foreground"
         }
       >
