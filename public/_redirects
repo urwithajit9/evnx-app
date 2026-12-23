@@ -1,0 +1,6 @@
+# Redirects for app.evnx.dev (Cloudflare Pages format).
+#
+# A direct visit to / is always signed out: a reload drops the session and the
+# master key, and nothing is stored. So there is nothing to decide in the browser.
+# 302, not 301: a cached permanent redirect would outlive a change of mind.
+/  /login/  302
