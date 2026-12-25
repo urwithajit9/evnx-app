@@ -19,30 +19,26 @@
  */
 
 export const HOSTS = {
-  /** Marketing. ⚠️ `evnx.dev` 307s to `www`, so link to the host that answers. */
+  /** Marketing. ⚠️ `evnx.dev` 301s to `www`, so link to the host that answers. */
   web: "https://www.evnx.dev",
-  /** Documentation. Does not exist yet — see DOCS_MODE. */
+  /** Documentation. */
   docs: "https://docs.evnx.dev",
   /** This app. */
   app: "https://app.evnx.dev",
 } as const;
 
 /**
- * ⚠️ THE SPLIT SWITCH — AND IT HAS A TWIN.
+ * ⚠️ THE SPLIT SWITCH — AND IT HAS A TWIN in evnx-web's
+ * `packages/config/src/site.ts`.
  *
- * `inline` — docs are at evnx.dev/guides/* (today).
- * `split`  — docs are at docs.evnx.dev/cli/* (after schedule P3).
+ * `split`  — docs are at docs.evnx.dev/cli/*. The default, as in evnx-web.
+ * `inline` — legacy: evnx.dev/guides/*. Those routes are gone and only redirect.
  *
- * evnx-web has the identical switch in `packages/config/src/site.ts`. **They
- * have to be flipped together.** Flipping one leaves half the product linking
- * to URLs that are about to 301, which is survivable, and the other half
- * linking to a host that does not answer yet, which is not.
- *
- * Two repos, two deploys, one decision. Flip web first (it owns the
- * redirects), confirm, then this one.
+ * This default stayed on `inline` after evnx-web moved, so every "Docs" link in
+ * the app took a redirect through www.evnx.dev.
  */
 export const DOCS_MODE: "inline" | "split" =
-  (process.env.NEXT_PUBLIC_DOCS_MODE as "inline" | "split") ?? "inline";
+  (process.env.NEXT_PUBLIC_DOCS_MODE as "inline" | "split") ?? "split";
 
 const DOCS_PREFIX = { inline: "/guides", split: "/cli" } as const;
 const DOCS_ORIGIN = { inline: HOSTS.web, split: HOSTS.docs } as const;

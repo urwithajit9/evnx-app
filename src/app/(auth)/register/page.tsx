@@ -23,6 +23,7 @@ import { useRouter } from "next/navigation";
 import { register, type RegisterProgress } from "@/lib/auth/register";
 import { MIN_PASSWORD_LEN } from "@/lib/auth/credentials";
 import { apiErrorCode } from "@/lib/api/client";
+import { webUrl } from "@/lib/config";
 import { DerivationStatus } from "@/components/auth/derivation-status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -73,7 +74,7 @@ export default function RegisterPage() {
       <CardHeader>
         <CardTitle as="h1">Create your account</CardTitle>
         <CardDescription>
-          The server cannot read your secrets even with full database access.
+          Free, and it works in the browser and in the CLI.
         </CardDescription>
       </CardHeader>
 
@@ -144,6 +145,18 @@ export default function RegisterPage() {
           <Button type="submit" className="w-full" disabled={busy}>
             {busy ? "Creating your account…" : "Create account"}
           </Button>
+
+          <p className="text-center text-xs text-muted-foreground">
+            The{" "}
+            <a href={webUrl("/terms")} className="underline underline-offset-4">
+              Terms
+            </a>{" "}
+            and the{" "}
+            <a href={webUrl("/privacy")} className="underline underline-offset-4">
+              Privacy Policy
+            </a>{" "}
+            apply to your account.
+          </p>
 
           <p className="text-center text-sm text-muted-foreground">
             Already have an account?{" "}

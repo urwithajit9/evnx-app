@@ -206,7 +206,7 @@ function StepDetail({
             <strong className="font-medium text-foreground">New vault</strong>{" "}
             below, or the CLI — either can read the other&apos;s.
           </p>
-          <Shell>{"evnx vault create my-app --env production"}</Shell>
+          <Shell>{"evnx vault create my-app --environment production"}</Shell>
         </div>
       );
 

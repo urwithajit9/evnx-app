@@ -123,11 +123,11 @@ const NOTES: Record<string, { note: string; example?: string }> = {
     example: "evnx validate",
   },
   diff: {
-    note: "Shows what differs between two environments. ⚠️ It exits 1 on a healthy project too — branch on the summary counts, never the exit code.",
+    note: "Shows which names .env and its template do not share, or what differs between two environments. Exit 1 means it found a difference.",
     example: "evnx diff --env-name production --against staging",
   },
   convert: {
-    note: "Turns a .env into any of fourteen deployment formats — Docker, Kubernetes, Terraform, GitHub Actions and more.",
+    note: "Turns a .env into any of fifteen formats — Docker, Kubernetes, Terraform, GitHub Actions and more.",
     example: "evnx convert --to docker-compose",
   },
   add: { note: "Adds variables to an existing .env, with presets for common services and frameworks." },
@@ -212,7 +212,7 @@ export function tourGroups(): TourGroup[] {
       id: "cloud",
       title: "With an evnx account",
       blurb:
-        "Encrypted sync, team sharing and plans. Everything is encrypted on your machine before it leaves — the server holds only ciphertext it cannot read.",
+        "Encrypted sync, team sharing and plans. Everything is encrypted on your machine before it leaves — the server sees variable names, never values.",
       commands: build(all.filter((c) => isCloud(c.name))),
     },
   ];

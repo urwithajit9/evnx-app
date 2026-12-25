@@ -48,7 +48,7 @@ export function KeyDiffView({ diff }: { diff: KeyDiff }) {
         <ul className="space-y-0.5 font-mono">
           {diff.added.map((k) => (
             <li key={`+${k}`} className="break-all">
-              <span className="mr-2 text-green-600 dark:text-green-400">+</span>
+              <span className="mr-2 text-[var(--success)]">+</span>
               {k}
             </li>
           ))}

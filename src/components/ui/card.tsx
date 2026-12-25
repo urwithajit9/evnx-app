@@ -50,6 +50,9 @@ function CardTitle({
       data-slot="card-title"
       className={cn(
         "font-heading text-base leading-snug font-medium group-data-[size=sm]/card:text-sm",
+        // The card title IS the page title on these pages, so it is sized like
+        // one: in 14px it read as a field label, beside evnx.dev's 48–60px.
+        Tag === "h1" && "page-title text-2xl leading-tight font-semibold sm:text-3xl",
         className
       )}
       {...props}

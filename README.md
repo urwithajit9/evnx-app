@@ -126,8 +126,8 @@ alone decides. It gates whether a *first-time* user is invited to pay, which is
 exactly one sentence today: the vault-limit message on `/vaults/`.
 
 ⚠️ It has a twin that is **not** the same switch. `evnx-web` sets `BILLING_LIVE`
-on the **Vercel** project that builds `apps/web`; this one is set on the
-**Cloudflare Pages** project for `app.evnx.dev`. Flip web first — it owns the
+on the Cloudflare Pages project **evnx-web**; this one is set on the project
+**evnx-app**, for `app.evnx.dev`. Flip web first — it owns the
 entry point — then this. Reasoning in `src/lib/config/billing.ts`.
 
 The server must allow this origin in CORS. `FRONTEND_URL` on evnx-server accepts a

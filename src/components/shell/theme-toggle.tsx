@@ -1,12 +1,16 @@
 /**
- * Light / dark switch.
+ * System / light / dark switch.
  *
- * ─── Dark is the default, and not because of a system preference ─────────────
+ * ─── The default follows the OS, because evnx.dev does ───────────────────────
  *
- * `evnx.dev` is dark-only. A dashboard that silently followed the OS would put
- * a light app next to a dark marketing site for everyone on a light desktop,
- * which is the divergence the design system exists to prevent. So dark is the
- * default for everybody, and light is a deliberate choice that is remembered.
+ * evnx.dev and docs.evnx.dev follow the system setting with a manual override.
+ * This page is one click away from both, so it does the same and offers the same
+ * three choices in the same order. (It used to start dark for everyone, from
+ * when evnx.dev was dark-only. See the note in globals.css.)
+ *
+ * The override is per site: localStorage is per origin, so a choice made on
+ * evnx.dev does not reach here. The system setting does, and it is the default
+ * on all three.
  *
  * ─── Why `localStorage` is the right store here ──────────────────────────────
  *
@@ -25,78 +29,111 @@
 import { useSyncExternalStore } from "react";
 
 export const THEME_KEY = "evnx-theme";
-type Theme = "dark" | "light";
+
+const ORDER = ["system", "light", "dark"] as const;
+type Choice = (typeof ORDER)[number];
+
+const LABEL: Record<Choice, string> = {
+  system: "System theme",
+  light: "Light theme",
+  dark: "Dark theme",
+};
+
+/** ⚠️ Repeated in ThemeScript, which runs before any module is loaded. */
+function readChoice(): Choice {
+  try {
+    const stored = window.localStorage.getItem(THEME_KEY);
+    return stored === "light" || stored === "dark" ? stored : "system";
+  } catch {
+    return "system";
+  }
+}
+
+const lightQuery = () => window.matchMedia("(prefers-color-scheme: light)");
+
+/** Dark is the absence of the attribute; `:root` holds the dark values. */
+function paint(choice: Choice) {
+  const light = choice === "light" || (choice === "system" && lightQuery().matches);
+  if (light) document.documentElement.setAttribute("data-theme", "light");
+  else document.documentElement.removeAttribute("data-theme");
+}
 
 /**
- * The theme is genuinely an EXTERNAL store — it lives on the `<html>` element,
- * put there by the inline script below before React exists. `useSyncExternalStore`
- * is the hook for exactly that, and using it instead of `useState` in an effect
- * buys three things:
- *
- *   * no `setState` inside an effect, which is both a lint error and an extra
- *     render pass;
- *   * the correct value on the very first client render, since the attribute is
- *     already set — so no flash and no wrong icon;
- *   * **cross-tab sync**, because `subscribe` listens for `storage` events. Two
- *     open tabs now agree, which they would not with local component state.
+ * The choice when storage refuses it (a private window). Without this the button
+ * would cycle once and then appear stuck, since every read says "system".
+ */
+let unsaved: Choice | null = null;
+const listeners = new Set<() => void>();
+
+function getSnapshot(): Choice {
+  return unsaved ?? readChoice();
+}
+
+/**
+ * The choice lives in localStorage, outside React, so `useSyncExternalStore`
+ * reads it. That also gives cross-tab sync (`storage` fires in the OTHER tabs)
+ * and follows the OS when it switches to dark in the evening.
  */
 function subscribe(onChange: () => void) {
-  // `storage` fires in OTHER tabs when this one writes — that is the whole point.
-  window.addEventListener("storage", onChange);
-  // And an observer for this tab, since setAttribute fires no event.
-  const observer = new MutationObserver(onChange);
-  observer.observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ["data-theme"],
-  });
+  const repaint = () => {
+    paint(getSnapshot());
+    onChange();
+  };
+  const media = lightQuery();
+  listeners.add(onChange);
+  window.addEventListener("storage", repaint);
+  media.addEventListener("change", repaint);
+  // If React ever discards the prerendered HTML (a hydration mismatch anywhere on
+  // the page), it re-renders <html> without the attribute ThemeScript set.
+  paint(getSnapshot());
   return () => {
-    window.removeEventListener("storage", onChange);
-    observer.disconnect();
+    listeners.delete(onChange);
+    window.removeEventListener("storage", repaint);
+    media.removeEventListener("change", repaint);
   };
 }
 
-function getSnapshot(): Theme {
-  return document.documentElement.getAttribute("data-theme") === "light"
-    ? "light"
-    : "dark";
-}
-
-/** During prerender there is no document. Dark is the default, so dark it is. */
-function getServerSnapshot(): Theme {
-  return "dark";
-}
+/** Prerender knows neither the choice nor the OS, so it says so. */
+const getServerSnapshot = (): Choice | null => null;
 
 export function ThemeToggle() {
-  const theme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const current = useSyncExternalStore<Choice | null>(
+    subscribe,
+    getSnapshot,
+    getServerSnapshot,
+  );
 
-  function apply(next: Theme) {
-    // Dark is the default, so it is expressed by the ABSENCE of the attribute —
-    // which keeps `:root` alone as the canonical block rather than needing a
-    // `[data-theme="dark"]` that duplicates it.
-    if (next === "light") {
-      document.documentElement.setAttribute("data-theme", "light");
-    } else {
-      document.documentElement.removeAttribute("data-theme");
-    }
+  const base =
+    "flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--bg-overlay)] hover:text-foreground";
+
+  // Same size as the button, so the header does not shift when it appears.
+  if (current === null) return <span aria-hidden className={base} />;
+
+  const next = ORDER[(ORDER.indexOf(current) + 1) % ORDER.length];
+
+  function apply(choice: Choice) {
     try {
-      window.localStorage.setItem(THEME_KEY, next);
+      window.localStorage.setItem(THEME_KEY, choice);
+      unsaved = null;
     } catch {
-      // Storage refused — a private window, or site data blocked. The theme
-      // still applies to this page; it simply will not be remembered. A
-      // degraded convenience, not a broken page.
+      // Storage refused. The theme still applies to this page; it will not be
+      // remembered. A degraded convenience, not a broken page.
+      unsaved = choice;
     }
+    paint(choice);
+    // `storage` does not fire in the tab that wrote it.
+    listeners.forEach((notify) => notify());
   }
 
-  const next: Theme = theme === "dark" ? "light" : "dark";
   return (
     <button
       type="button"
       onClick={() => apply(next)}
-      title={`Switch to ${next} theme`}
-      aria-label={`Switch to ${next} theme`}
-      className="flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[var(--bg-overlay)] hover:text-foreground"
+      title={`${LABEL[current]} (click for ${LABEL[next].toLowerCase()})`}
+      aria-label={`${LABEL[current]}. Switch to ${LABEL[next].toLowerCase()}`}
+      className={base}
     >
-      {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+      {current === "light" ? <SunIcon /> : current === "dark" ? <MoonIcon /> : <SystemIcon />}
     </button>
   );
 }
@@ -104,17 +141,29 @@ export function ThemeToggle() {
 /**
  * Applied before first paint.
  *
- * Without this the page renders dark, React hydrates, and only then does the
- * stored choice apply — a visible flash on every load for anyone who chose
- * light. It has to be a blocking inline script in `<head>`; there is no
- * React-shaped way to run code before the first paint.
+ * Without this the page renders dark, React hydrates, and only then does light
+ * apply — a visible flash on every load for anyone on a light system. It has to
+ * be a blocking inline script in `<head>`; there is no React-shaped way to run
+ * code before the first paint.
+ *
+ * ⚠️ The storage read has its own try. If it throws, the choice is "system", and
+ * the OS setting must still apply.
  *
  * The CSP permits it: `script-src` includes `'unsafe-inline'`, which Next's own
  * hydration bootstrap already requires.
  */
 export function ThemeScript() {
-  const js = `try{if(localStorage.getItem(${JSON.stringify(THEME_KEY)})==="light")document.documentElement.setAttribute("data-theme","light")}catch(e){}`;
+  const js = `(function(){var c;try{c=localStorage.getItem(${JSON.stringify(THEME_KEY)})}catch(e){}if(c==="light"||(c!=="dark"&&matchMedia("(prefers-color-scheme: light)").matches))document.documentElement.setAttribute("data-theme","light")})()`;
   return <script dangerouslySetInnerHTML={{ __html: js }} />;
+}
+
+function SystemIcon() {
+  return (
+    <svg viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+      <rect x="1.75" y="2.5" width="12.5" height="8.5" rx="1.25" />
+      <path d="M5.5 14h5M8 11v3" strokeLinecap="round" />
+    </svg>
+  );
 }
 
 function SunIcon() {
