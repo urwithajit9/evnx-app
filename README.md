@@ -136,8 +136,21 @@ npm run test:e2e
 ```
 
 They open the built site in a browser, served with the headers and redirects from
-`public/`, before every deploy. The API is faked, so they do not cover a real
-sign-in: `/selftest/auth/` does, against a server you choose.
+`public/`, before every deploy. The API is faked,
+so they stop at the sign-in form.
+
+The signed-in tests use a real evnx-server on your computer. Run them before
+merging a change to sign-in, vaults, organisations or billing:
+
+```bash
+(cd ../evnx-server && docker compose -f docker/docker-compose.yml up -d postgres valkey)
+npm run build
+npm run test:signed-in
+```
+
+They start the server from `../evnx-server` (or `EVNX_SERVER_DIR`); the first run
+compiles it. They create accounts in the development database and leave them
+there. Payment is a webhook the test signs itself: Paddle is never contacted.
 
 The server must allow this origin in CORS. `FRONTEND_URL` on evnx-server accepts a
 comma-separated list, so one deployment can serve both `https://app.evnx.dev` and a

@@ -46,6 +46,8 @@ import {
   type OrgSummary,
 } from "@/lib/api/orgs";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Card,
   CardContent,
@@ -528,10 +530,34 @@ function Invites({
 
 // ─── Create ───────────────────────────────────────────────────────────────────
 
-function CreateOrg({ onDone, empty }: { onDone: () => void; empty?: boolean }) {
+/** What the server accepts, suggested from a name. Its own check is the authority. */
+function suggestSlug(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, 63)
+    .replace(/^-+|-+$/g, "");
+}
+
+/**
+ * Also used on `/billing/`: a plan is bought by an organisation, and sending a
+ * first-time buyer to another page to make one lost the plan they had chosen.
+ */
+export function CreateOrg({
+  onDone,
+  empty,
+  title,
+}: {
+  onDone: () => void;
+  empty?: boolean;
+  title?: string;
+}) {
   const [open, setOpen] = useState(Boolean(empty));
   const [name, setName] = useState("");
-  const [slug, setSlug] = useState("");
+  // `null` until the person edits the address themselves. ⚠️ It used to be filled
+  // "while empty", which stopped after one letter: typing "Acme" suggested "a".
+  const [ownSlug, setOwnSlug] = useState<string | null>(null);
+  const slug = ownSlug ?? suggestSlug(name);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // ⚠️ The server answers an over-limit create with 403 PLAN_LIMIT (it used to be
@@ -550,7 +576,9 @@ function CreateOrg({ onDone, empty }: { onDone: () => void; empty?: boolean }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{empty ? "No organisations yet" : "New organisation"}</CardTitle>
+        <CardTitle>
+          {title ?? (empty ? "No organisations yet" : "New organisation")}
+        </CardTitle>
         <CardDescription>
           You become the owner. {NOT_VAULT_ACCESS}
         </CardDescription>
@@ -573,35 +601,32 @@ function CreateOrg({ onDone, empty }: { onDone: () => void; empty?: boolean }) {
             </Alert>
           )
         )}
-        <input
-          value={name}
-          onChange={(e) => {
-            setName(e.target.value);
-            // A suggestion, not a lock — the field stays editable, and the
-            // server's CHECK is the authority either way.
-            if (!slug) {
-              setSlug(
-                e.target.value
-                  .toLowerCase()
-                  .replace(/[^a-z0-9]+/g, "-")
-                  .replace(/^-+|-+$/g, "")
-                  .slice(0, 63),
-              );
-            }
-          }}
-          placeholder="Acme Corp"
-          className="w-full rounded-md border border-[var(--border-subtle)] bg-transparent px-3 py-1.5 text-sm"
-        />
-        <input
-          value={slug}
-          onChange={(e) => setSlug(e.target.value)}
-          placeholder="acme"
-          className="w-full rounded-md border border-[var(--border-subtle)] bg-transparent px-3 py-1.5 font-mono text-sm"
-        />
-        <p className="text-xs text-muted-foreground">
-          Lowercase letters, digits and hyphens. Used in links and on the command
-          line.
-        </p>
+        <div className="space-y-1.5">
+          <Label htmlFor="org-name">Organisation name</Label>
+          <Input
+            id="org-name"
+            value={name}
+            disabled={busy}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Acme Corp"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="org-slug">Address</Label>
+          <Input
+            id="org-slug"
+            value={slug}
+            disabled={busy}
+            aria-describedby="org-slug-hint"
+            onChange={(e) => setOwnSlug(e.target.value)}
+            placeholder="acme-corp"
+            className="font-mono"
+          />
+          <p id="org-slug-hint" className="text-xs text-muted-foreground">
+            Lowercase letters, digits and hyphens. Used in links and on the command
+            line.
+          </p>
+        </div>
         <div className="flex gap-2">
           <Button
             size="sm"
@@ -613,7 +638,7 @@ function CreateOrg({ onDone, empty }: { onDone: () => void; empty?: boolean }) {
               try {
                 await createOrg(name.trim(), slug.trim());
                 setName("");
-                setSlug("");
+                setOwnSlug(null);
                 if (!empty) setOpen(false);
                 onDone();
               } catch (e) {

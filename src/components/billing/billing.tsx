@@ -28,11 +28,17 @@
  * paying would end with the user back at a login screen. The link goes to
  * `pay.evnx.dev`, which is a separate origin precisely so that Paddle.js never
  * runs where the key does.
+ *
+ * ─── ⚠️ Noticing the payment ─────────────────────────────────────────────────
+ *
+ * Payment happens in another tab and reaches us as a webhook to the server, so
+ * this tab has to ask. `usePaymentWatch` does, from the moment the payment page
+ * is opened. "Reload the page" is not an answer here: a reload signs you out.
  */
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 // ⚠️ `Link`, never a plain `<a href="/…">`, for anything inside this app.
 //
 // An `<a>` is a full page load, and a full page load discards the master key —
@@ -56,7 +62,9 @@ import {
   type BillingState,
   type CatalogPrice,
 } from "@/lib/api/billing";
-import { listMembers, listOrgs, type OrgSummary } from "@/lib/api/orgs";
+import { listMembers, listOrgs, setSeat, type OrgSummary } from "@/lib/api/orgs";
+import { useAuthStore } from "@/stores/authStore";
+import { CreateOrg } from "@/components/orgs/organizations";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -105,6 +113,8 @@ function Pill({
 // ─── Entry point ──────────────────────────────────────────────────────────────
 
 export function Billing({ preselectPlan }: { preselectPlan?: string }) {
+  const qc = useQueryClient();
+  const orgsChanged = () => qc.invalidateQueries({ queryKey: ["orgs"] });
   const orgs = useQuery({ queryKey: ["orgs"], queryFn: listOrgs });
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -130,21 +140,17 @@ export function Billing({ preselectPlan }: { preselectPlan?: string }) {
   }
 
   if (!orgs.data || orgs.data.length === 0) {
+    // ⚠️ Here, not a link to /organizations/. The plan chosen on evnx.dev is in
+    // this page's address, and leaving the page lost it.
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>No organisation yet</CardTitle>
-          <CardDescription>
-            A plan is bought by an organisation, not by an account — that is what
-            makes a seat transferable between people.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button asChild>
-            <Link href="/organizations/">Create an organisation</Link>
-          </Button>
-        </CardContent>
-      </Card>
+      <div className="space-y-3">
+        <p className="text-sm text-muted-foreground">
+          {preselectPlan ? "First, " : "Before choosing a plan, "}
+          name the organisation that buys it. It can be just you. Plans belong to
+          an organisation so that a seat can move from one person to another.
+        </p>
+        <CreateOrg onDone={orgsChanged} empty title="Create your organisation" />
+      </div>
     );
   }
 
@@ -168,7 +174,15 @@ export function Billing({ preselectPlan }: { preselectPlan?: string }) {
           ))}
         </div>
       )}
-      {current && <OrgBilling org={current} preselectPlan={preselectPlan} />}
+      {/* ⚠️ Keyed: what is being waited for belongs to one organisation. */}
+      {current && (
+        <OrgBilling key={current.id} org={current} preselectPlan={preselectPlan} />
+      )}
+
+      {/* A member of someone else's organisation can only buy for one they own. */}
+      {!orgs.data.some((o) => o.your_role === "owner") && (
+        <CreateOrg onDone={orgsChanged} title="Buy a plan for your own organisation" />
+      )}
     </div>
   );
 }
@@ -183,15 +197,34 @@ function OrgBilling({
   preselectPlan?: string;
 }) {
   const qc = useQueryClient();
+  const payment = usePaymentWatch();
   const state = useQuery({
     queryKey: ["billing", org.id],
     queryFn: () => getBilling(org.id),
+    // ⚠️ `"always"`: the default is off, and within `staleTime` a plain `true`
+    // would skip the one refetch that matters, on coming back from paying.
+    refetchOnWindowFocus: payment.watching ? "always" : false,
+    refetchInterval: (q) =>
+      payment.watching && !q.state.data?.subscription.exists ? 4_000 : false,
   });
+
+  // The plan line on /vaults/ and the organisation list each have their own
+  // query, and both changed the moment this one did.
+  const paid = state.data?.subscription.exists ?? false;
+  const arrived = paid && payment.opened;
+  useEffect(() => {
+    if (!arrived) return;
+    qc.invalidateQueries({ queryKey: ["orgs"] });
+    qc.invalidateQueries({ queryKey: ["usage"] });
+  }, [arrived, qc]);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["billing", org.id] });
     qc.invalidateQueries({ queryKey: ["orgs"] });
+    // A seat or a plan change moves limits, and those have their own query.
+    qc.invalidateQueries({ queryKey: ["usage"] });
+    qc.invalidateQueries({ queryKey: ["org-members", org.id] });
   };
 
   if (state.isLoading) {
@@ -245,8 +278,14 @@ function OrgBilling({
           {/* ⛔ The opposite warning, and the one that was missing. Paid for,
               nobody holding — so nobody's limits have changed, including the
               buyer's. See UnderAssigned for why this is not an edge case. */}
+          {arrived && (
+            <p role="status" className="text-sm font-medium text-[var(--success)]">
+              Payment received. {org.name} is on the {s.plan} plan.
+            </p>
+          )}
+
           {s.subscription.exists && s.seats.used === 0 && (
-            <UnderAssigned state={s} />
+            <UnderAssigned org={org} state={s} onDone={refresh} onError={setError} />
           )}
 
           {phase === "unconfigured" && (
@@ -284,6 +323,8 @@ function OrgBilling({
             org={org}
             state={s}
             preselectPlan={preselectPlan}
+            payment={payment}
+            onCheckAgain={() => state.refetch()}
             onError={setError}
           />
         ) : (
@@ -293,6 +334,34 @@ function OrgBilling({
       {s.subscription.exists && <Invoices org={org} />}
     </div>
   );
+}
+
+const WATCH_FOR_MS = 10 * 60 * 1000;
+
+type PaymentWatch = {
+  /** The payment page has been opened from this tab. */
+  opened: boolean;
+  /** Still asking. Stops after a while: people do close the payment page. */
+  watching: boolean;
+  start: () => void;
+};
+
+function usePaymentWatch(): PaymentWatch {
+  // The count restarts the timer when the payment page is opened again.
+  const [round, setRound] = useState(0);
+  const [stopped, setStopped] = useState(0);
+
+  useEffect(() => {
+    if (round === 0) return;
+    const t = setTimeout(() => setStopped(round), WATCH_FOR_MS);
+    return () => clearTimeout(t);
+  }, [round]);
+
+  return {
+    opened: round > 0,
+    watching: round > stopped,
+    start: () => setRound((r) => r + 1),
+  };
 }
 
 function StatusPill({ state }: { state: BillingState }) {
@@ -370,7 +439,25 @@ function OverSeated({ state }: { state: BillingState }) {
  * ordinary — buying ten and filling four is a plan, not a problem. Zero is the
  * one that means nothing happened.
  */
-function UnderAssigned({ state }: { state: BillingState }) {
+function UnderAssigned({
+  org,
+  state,
+  onDone,
+  onError,
+}: {
+  org: OrgSummary;
+  state: BillingState;
+  onDone: () => void;
+  onError: (m: string | null) => void;
+}) {
+  const userId = useAuthStore((s) => s.user?.userId);
+  const take = useMutation({
+    mutationFn: (id: string) => setSeat(org.id, id, true),
+    onMutate: () => onError(null),
+    onSuccess: onDone,
+    // A person may hold one seat in total; the server names the other one.
+    onError: (e) => onError(apiErrorMessage(e)),
+  });
   // ⚠️ Only an owner or an admin can assign. Telling a member to do it would be
   // telling them to click something that refuses them.
   const canAssign = state.your_role === "owner" || state.your_role === "admin";
@@ -380,20 +467,25 @@ function UnderAssigned({ state }: { state: BillingState }) {
       <AlertDescription>
         The subscription is active, but no one holds a seat — so no one&apos;s
         limits have changed, including yours.
-        {canAssign ? (
-          <>
-            {" "}
-            Assign one from the{" "}
+        {canAssign && userId ? (
+          // ⚠️ Offered, never done for them (owner, 2026-12-26): an admin who buys
+          // for a team may not want a seat, and each one is paid for.
+          <span className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Button
+              size="sm"
+              disabled={take.isPending}
+              onClick={() => take.mutate(userId)}
+            >
+              {take.isPending ? "Assigning…" : "Use a seat myself"}
+            </Button>
             <Link className="underline" href="/organizations/">
-              members list
+              Give seats to others
             </Link>
-            .
-          </>
+          </span>
         ) : (
           <> Ask an owner or an admin to assign you one.</>
         )}
-        <br />
-        <span className="text-muted-foreground">
+        <span className="mt-2 block text-muted-foreground">
           ⓘ Buying seats and holding one are separate. The plan belongs to the
           organisation; a seat is what connects it to a person. It still grants
           no access to any vault — sharing is separate, and only by someone
@@ -410,11 +502,15 @@ function ChoosePlan({
   org,
   state,
   preselectPlan,
+  payment,
+  onCheckAgain,
   onError,
 }: {
   org: OrgSummary;
   state: BillingState;
   preselectPlan?: string;
+  payment: PaymentWatch;
+  onCheckAgain: () => void;
   onError: (m: string | null) => void;
 }) {
   const catalog = useQuery({
@@ -540,14 +636,36 @@ function ChoosePlan({
                 master key in memory, and navigating away loses it — the person
                 would come back from paying to a login screen. */}
             <Button asChild className="w-full">
-              <a href={url} target="_blank" rel="noopener noreferrer">
+              <a
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={payment.start}
+              >
                 Open secure payment page ↗
               </a>
             </Button>
-            <p className="text-xs text-muted-foreground">
-              Opens Paddle in a new tab, so this one keeps your session. Come
-              back here when you are done — the plan updates by itself.
-            </p>
+            {payment.watching ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                Waiting for the payment. This page updates by itself; keep it open.
+              </p>
+            ) : payment.opened ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                No payment has arrived yet.{" "}
+                <button
+                  type="button"
+                  className="underline underline-offset-4"
+                  onClick={onCheckAgain}
+                >
+                  Check again
+                </button>
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Opens Paddle in a new tab, so this one keeps your session. Come
+                back here when you are done.
+              </p>
+            )}
           </div>
         ) : (
           <Button
