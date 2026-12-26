@@ -1,49 +1,28 @@
 /**
- * The one switch that waits on Paddle going live.
+ * Whether the app invites a free user to pay.
  *
- * ─── ⚠️ WHAT THIS DOES NOT GATE ─────────────────────────────────────────────
+ * Checkout has been live since 2026-10-10. This is the way to switch the
+ * invitation off again, for instance during an incident at Paddle.
  *
- * It does **not** hide `/billing/`, and it must not start to. That page is
- * already deployed, already in the nav, and already proven end to end against
- * Paddle's sandbox — a real $18.00 purchase, a real cancellation, and the
- * `scheduled_change` screen that came out of it. Hiding a working page behind a
- * flag would mean the flag's `false` branch is the untested one, which is the
- * wrong way round: the branch that ships first is the branch that gets
- * exercised.
+ * ─── Where it is set ────────────────────────────────────────────────────────
  *
- * It also does not decide whether real money moves. **That is decided entirely
- * by the server's `PADDLE_ENVIRONMENT`**, which is `sandbox`. A client flag
- * cannot charge anyone, and must never be described as if it could.
+ * In `.github/workflows/deploy.yml`, in the Build step. ⚠️ NOT in the Cloudflare
+ * dashboard: GitHub Actions builds this app and Cloudflare only receives the
+ * files, so a variable set there never reaches the bundle. The notes used to say
+ * otherwise, and the flag stayed off for two months after checkout went live.
  *
- * ─── What it does gate ──────────────────────────────────────────────────────
+ * It has a twin. evnx-web reads the same variable name for the pricing page's
+ * Team button, and Cloudflare Pages builds that one, so there it IS set in the
+ * dashboard (project evnx-web). Two builds, two places.
  *
- * Exactly one thing: whether a *first-time* user is invited to pay. An upgrade
- * CTA shown to someone who then reaches a sandbox checkout has been lied to, so
- * while this is `false` the app states the free limit and the remedy within it
- * ("delete one to free a slot") and offers no upsell.
+ * ─── What it does not do ────────────────────────────────────────────────────
  *
- * ─── Flipping it ────────────────────────────────────────────────────────────
- *
- *   NEXT_PUBLIC_BILLING_LIVE=true     on the Cloudflare Pages project for
- *                                     app.evnx.dev, then redeploy.
- *
- * ⚠️ **It has a twin, and they are NOT the same switch.** evnx-web has
- * `BILLING_LIVE` in `packages/config/src/plans.ts`, set on the **Vercel**
- * project that builds `apps/web` — it moves the pricing page's Upgrade button
- * from `/register/` to `/billing/`. Two origins, two hosts, two env vars.
- * Setting one does nothing to the other, and `evnx-web` is on Vercel while this
- * app is on Cloudflare Pages — a mistake this project has already made once in
- * its own notes.
- *
- * ⚠️ **Flip web first.** It owns the entry point: a marketing page sending
- * people to `/billing/` before this app offers an upgrade path is a dead end,
- * whereas this app offering one before marketing links to it is merely early.
- *
- * Order, for whoever does it: web → confirm → app.
+ * It does not hide `/billing/`, and it does not decide whether money moves: the
+ * server's `PADDLE_ENVIRONMENT` does.
  */
 
 /**
- * Whether Paddle is live and the app may invite someone to pay.
+ * Whether the app may invite someone to pay.
  *
  * ⚠️ Compared against the string `"true"`, not coerced. `NEXT_PUBLIC_*` values
  * arrive as strings, and `Boolean("false")` is `true` — which would turn an
