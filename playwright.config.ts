@@ -1,8 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
 
-/** Browser tests against the built site. Run `npm run build` first. */
+/**
+ * Browser tests against the built site. Run `npm run build` first.
+ * These run before every deploy. The signed-in ones need a server:
+ * `playwright.signed-in.config.ts`.
+ */
 export default defineConfig({
-  testDir: "e2e",
+  testDir: "e2e/signed-out",
   forbidOnly: !!process.env.CI,
   // One retry, so a slow runner does not block a deploy; a real failure fails twice.
   retries: process.env.CI ? 1 : 0,

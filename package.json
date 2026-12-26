@@ -11,6 +11,7 @@
     "surface:check": "node scripts/sync-command-surface.mjs --check",
     "onboarding:check": "node scripts/check-onboarding.mjs",
     "test:e2e": "playwright test",
+    "test:signed-in": "playwright test -c playwright.signed-in.config.ts",
     "cli:check": "node scripts/check-cli-snippets.mjs"
   },
   "dependencies": {
