@@ -29,10 +29,17 @@ import {
   type LoginProgress,
   type SecondFactorRequired,
 } from "@/lib/auth/login";
+import {
+  DEFAULT_AFTER_LOGIN,
+  forgetPlan,
+  readNext,
+  withNext,
+} from "@/lib/auth/next";
 import { useAuthStore } from "@/stores/authStore";
 import { DerivationStatus } from "@/components/auth/derivation-status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import {
   Card,
@@ -42,22 +49,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-
-const DEFAULT_AFTER_LOGIN = "/vaults/";
-
-/**
- * Accept only a same-origin absolute path.
- *
- * ⚠️ Exported for the test below rather than inlined, because an open redirect
- * is the kind of bug that is invisible on inspection and obvious in a test.
- */
-export function safeNext(raw: string | null): string {
-  if (!raw) return DEFAULT_AFTER_LOGIN;
-  if (!raw.startsWith("/")) return DEFAULT_AFTER_LOGIN;
-  if (raw.startsWith("//")) return DEFAULT_AFTER_LOGIN;
-  if (raw.includes("\\")) return DEFAULT_AFTER_LOGIN;
-  return raw;
-}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -90,25 +81,11 @@ export default function LoginPage() {
     () => false,
   );
 
-  // Where to go after signing in.
-  //
-  // ⚠️ **Validated, because `?next=` is an open-redirect hole by default.**
-  // `?next=https://evil.example/login` would turn this page into a credential
-  // phishing hop that a user reaches from a genuine evnx link. Only a
-  // same-origin absolute path is accepted:
-  //
-  //   * must start with `/`             — no scheme, no host
-  //   * must NOT start with `//`        — `//evil.example` is protocol-relative
-  //                                       and browsers treat it as cross-origin
-  //   * must NOT contain `\`           — some parsers normalise it to `/`
-  //
-  // Anything else falls back to `/vaults/` rather than erroring: a malformed
-  // `next` is not worth blocking a sign-in over.
-  //
-  // Read the same way `disavowed` is, and for the same reason — see above.
+  // Where to go after signing in: `?next=`, or a plan chosen before registering.
+  // Validated in `safeNext`. Read the same way `disavowed` is, for the same reason.
   const next = useSyncExternalStore(
     () => () => {},
-    () => safeNext(new URLSearchParams(window.location.search).get("next")),
+    readNext,
     () => DEFAULT_AFTER_LOGIN,
   );
 
@@ -116,6 +93,7 @@ export default function LoginPage() {
     signedIn(result, remaining);
     setPassword("");
     setPending(null);
+    forgetPlan();
     router.push(next);
   }
 
@@ -291,9 +269,8 @@ export default function LoginPage() {
 
           <div className="space-y-2">
             <Label htmlFor="password">Master password</Label>
-            <Input
+            <PasswordInput
               id="password"
-              type="password"
               autoComplete="current-password"
               required
               disabled={busy}
@@ -320,7 +297,7 @@ export default function LoginPage() {
 
           <p className="text-center text-sm text-muted-foreground">
             No account?{" "}
-            <Link href="/register/" className="underline underline-offset-4">
+            <Link href={withNext("/register/", next)} className="underline underline-offset-4">
               Get started
             </Link>
           </p>

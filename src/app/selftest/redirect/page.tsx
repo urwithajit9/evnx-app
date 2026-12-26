@@ -20,7 +20,7 @@
 "use client";
 
 import { useState } from "react";
-import { safeNext } from "@/app/(auth)/login/page";
+import { safeNext } from "@/lib/auth/next";
 
 type Case = { input: string | null; want: string; why: string };
 

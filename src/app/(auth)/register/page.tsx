@@ -17,16 +17,23 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { register, type RegisterProgress } from "@/lib/auth/register";
+import {
+  DEFAULT_AFTER_LOGIN,
+  readNext,
+  rememberPlan,
+  withNext,
+} from "@/lib/auth/next";
 import { MIN_PASSWORD_LEN } from "@/lib/auth/credentials";
 import { apiErrorCode } from "@/lib/api/client";
 import { webUrl } from "@/lib/config";
 import { DerivationStatus } from "@/components/auth/derivation-status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import {
   Card,
@@ -46,6 +53,12 @@ export default function RegisterPage() {
   const [stage, setStage] = useState<RegisterProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // See `lib/auth/next.ts`. Only carried onward here, never followed.
+  const next = useSyncExternalStore(
+    () => () => {},
+    readNext,
+    () => DEFAULT_AFTER_LOGIN,
+  );
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -59,6 +72,7 @@ export default function RegisterPage() {
     setBusy(true);
     try {
       await register({ email, password, onProgress: setStage });
+      rememberPlan(next);
       // Carry the address so the next screen can name it and offer a resend.
       // It is not a secret, and the alternative is asking for it again.
       router.push(`/verify-email/?email=${encodeURIComponent(email.trim())}`);
@@ -104,9 +118,8 @@ export default function RegisterPage() {
 
           <div className="space-y-2">
             <Label htmlFor="password">Master password</Label>
-            <Input
+            <PasswordInput
               id="password"
-              type="password"
               // `new-password` so a manager offers to generate and store one.
               autoComplete="new-password"
               required
@@ -128,9 +141,8 @@ export default function RegisterPage() {
 
           <div className="space-y-2">
             <Label htmlFor="confirm">Confirm master password</Label>
-            <Input
+            <PasswordInput
               id="confirm"
-              type="password"
               autoComplete="new-password"
               required
               disabled={busy}
@@ -160,7 +172,7 @@ export default function RegisterPage() {
 
           <p className="text-center text-sm text-muted-foreground">
             Already have an account?{" "}
-            <Link href="/login/" className="underline underline-offset-4">
+            <Link href={withNext("/login/", next)} className="underline underline-offset-4">
               Sign in
             </Link>
           </p>

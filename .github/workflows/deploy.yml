@@ -59,6 +59,9 @@ jobs:
           # so there is no runtime knob. A deploy pointing at the wrong API
           # cannot be corrected without rebuilding.
           NEXT_PUBLIC_API_URL: https://api.evnx.dev
+          # Checkout is live. "false" stops the app offering a paid plan; it does
+          # not stop checkout. See src/lib/config/billing.ts.
+          NEXT_PUBLIC_BILLING_LIVE: "true"
         run: npm run build
 
       # Cheap guards against the two ways this export silently degrades.
@@ -96,6 +99,16 @@ jobs:
           }
 
           echo "files: $(find out -type f | wc -l), size: $(du -sh out | cut -f1)"
+
+      # The build succeeding says the pages exist, not that they work: with a wrong
+      # CSP every one of them still renders and nobody can sign in. This opens
+      # them in a browser with the real headers, and registers an account
+      # against a faked API, so the crypto runs too.
+      - name: Install the test browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser tests
+        run: npm run test:e2e
 
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3

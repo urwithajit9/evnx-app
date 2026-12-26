@@ -92,7 +92,7 @@ export default function VaultsPage() {
     ready: Boolean(user) && vaults.isSuccess,
   });
 
-  // `null` while billing is sandbox-only — see lib/config/billing.ts.
+  // `null` when the offer is switched off — see lib/config/billing.ts.
   const upgrade = upgradeHref();
 
   // The tab in the address wins until someone picks one here; picking one
@@ -194,12 +194,8 @@ export default function VaultsPage() {
             <span className="font-medium text-destructive">
               {usageLabel(usage.data.vaults)} vaults you own — full. Delete one
               you no longer need to free a slot
-              {/* ⚠️ THE PADDLE PLACEHOLDER. This is the only spot in the app
-                  where going live changes what a user is told, so it is the
-                  only spot that reads the flag. While billing is sandbox-only
-                  the sentence ends here: a remedy inside the free plan, and no
-                  upsell, because the checkout behind it takes test cards.
-                  Flipping `NEXT_PUBLIC_BILLING_LIVE=true` adds the offer. */}
+              {/* Where someone meets the limit is where the offer belongs.
+                  Off, the sentence ends with the remedy inside the free plan. */}
               {upgrade ? (
                 <>
                   , or{" "}

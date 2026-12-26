@@ -10,6 +10,7 @@
     "surface": "node scripts/sync-command-surface.mjs",
     "surface:check": "node scripts/sync-command-surface.mjs --check",
     "onboarding:check": "node scripts/check-onboarding.mjs",
+    "test:e2e": "playwright test",
     "cli:check": "node scripts/check-cli-snippets.mjs"
   },
   "dependencies": {
@@ -28,6 +29,7 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20.19.43",
     "@types/react": "^19",

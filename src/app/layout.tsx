@@ -35,6 +35,17 @@ export const metadata: Metadata = {
   // ⚠️ A page under `(auth)`, `/vaults/`, … sets its own title in a small
   // `layout.tsx` beside it: every page here is a client component, and a client
   // component cannot export metadata.
+  metadataBase: new URL("https://app.evnx.dev"),
+  // The card shown when a link to the app is shared. A plain file: rendering it
+  // at build time would need the fonts in a second format. Source: the panel on
+  // the sign-in page.
+  openGraph: {
+    type: "website",
+    siteName: "evnx",
+    title: "evnx: your .env files, encrypted before they leave the browser",
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "Your .env files, encrypted before they leave this browser. evnx" }],
+  },
+  twitter: { card: "summary_large_image", images: ["/og.png"] },
   title: { default: "evnx", template: "%s | evnx" },
   description:
     "Zero-knowledge encrypted sync for .env files. Your secrets are encrypted in this browser — the server cannot read their values.",

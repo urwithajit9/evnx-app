@@ -119,16 +119,25 @@ NEXT_PUBLIC_API_URL=https://api.evnx.dev    # optional; this is the default
 NEXT_PUBLIC_BILLING_LIVE=true               # optional; defaults to off
 ```
 
-`NEXT_PUBLIC_BILLING_LIVE` is the one switch waiting on Paddle. It does **not**
-hide `/billing/` — that page is deployed, in the nav, and proven against Paddle's
-sandbox — and it cannot charge anyone, which the server's `PADDLE_ENVIRONMENT`
-alone decides. It gates whether a *first-time* user is invited to pay, which is
-exactly one sentence today: the vault-limit message on `/vaults/`.
+`NEXT_PUBLIC_BILLING_LIVE` decides whether a free user who hits the vault limit is
+offered a paid plan. It does not hide `/billing/` and cannot charge anyone.
 
-⚠️ It has a twin that is **not** the same switch. `evnx-web` sets `BILLING_LIVE`
-on the Cloudflare Pages project **evnx-web**; this one is set on the project
-**evnx-app**, for `app.evnx.dev`. Flip web first — it owns the
-entry point — then this. Reasoning in `src/lib/config/billing.ts`.
+⚠️ Both are set in **`.github/workflows/deploy.yml`**, because GitHub Actions
+builds this app. Setting them in the Cloudflare dashboard has no effect here.
+`evnx-web` has a variable of the same name for its pricing page, and that one *is*
+set in the dashboard (Pages project **evnx-web**). See `src/lib/config/billing.ts`.
+
+## Tests
+
+```bash
+npm run build
+npx playwright install chromium   # once
+npm run test:e2e
+```
+
+They open the built site in a browser, served with the headers and redirects from
+`public/`, before every deploy. The API is faked, so they do not cover a real
+sign-in: `/selftest/auth/` does, against a server you choose.
 
 The server must allow this origin in CORS. `FRONTEND_URL` on evnx-server accepts a
 comma-separated list, so one deployment can serve both `https://app.evnx.dev` and a

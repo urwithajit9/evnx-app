@@ -15,6 +15,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useKeyStore } from "@/stores/keyStore";
 import { useAuthStore } from "@/stores/authStore";
+import { withNext } from "@/lib/auth/next";
 import { AppShell } from "@/components/shell/app-shell";
 import { Billing } from "@/components/billing/billing";
 
@@ -45,8 +46,12 @@ export default function BillingPage() {
     // ⚠️ Carries `next`, so arriving from evnx.dev while signed out returns
     // here after signing in rather than dropping the person on /vaults with no
     // idea what happened to the plan they clicked.
-    if (!unlocked) router.replace("/login/?next=/billing/");
-  }, [unlocked, router]);
+    //
+    // ⚠️ With the plan. `?plan=team` used to be dropped here, so the one thing
+    // they had chosen was gone by the time they were signed in.
+    if (!unlocked)
+      router.replace(withNext("/login/", plan ? `/billing/?plan=${plan}` : "/billing/"));
+  }, [unlocked, plan, router]);
 
   if (!unlocked || !user) return null;
 
