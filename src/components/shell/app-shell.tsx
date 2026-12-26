@@ -110,7 +110,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <OfflineBanner />
       <header className="sticky top-0 z-50 border-b border-[var(--border-subtle)] bg-[var(--bg-base)]/90 backdrop-blur-sm">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-6">
-          <div className="flex min-w-0 items-center gap-3">
+          {/* ⚠️ Does not shrink; the address on the right does. When both could,
+              a long address lay on top of the last link. */}
+          <div className="flex shrink-0 items-center gap-3">
             <BrandMark href="/vaults/" />
 
             <OrgSlot />
@@ -141,7 +143,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <MobileNav pathname={pathname} />
             {/* Truncates rather than wraps — a long address must not change the
                 header's height and shift every page below it. */}
-            <span className="hidden truncate text-xs text-muted-foreground lg:block">
+            <span
+              title={user?.email}
+              className="hidden truncate text-xs text-muted-foreground lg:block"
+            >
               {user?.email}
             </span>
             <ThemeToggle />
